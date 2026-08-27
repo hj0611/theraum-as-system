@@ -43,7 +43,7 @@
           <td>{{ it.id }}{% if it.urgent %} <span class="badge badge-urgent">긴급</span>{% endif %}</td>
           <td>{{ it.created_at[:10] }}</td>
           <td>{{ it.dong }} {{ it.ho }}</td>
-          <td>{{ it.category }}</td>
+          <td>{{ it.categories | join(' · ') }}</td>
           <td><span class="badge badge-status">{{ it.status }}</span></td>
           <td>{{ it.d_receive_to_confirm if it.d_receive_to_confirm is not none else '-' }}</td>
           <td>{{ it.d_confirm_to_schedule if it.d_confirm_to_schedule is not none else '-' }}</td>
@@ -69,7 +69,7 @@
       </div>
       <div class="data-card-row"><span class="k">접수일</span><span class="v">{{ it.created_at[:10] }}</span></div>
       <div class="data-card-row"><span class="k">위치</span><span class="v">{{ it.dong }} {{ it.ho }}</span></div>
-      <div class="data-card-row"><span class="k">카테고리</span><span class="v">{{ it.category }}</span></div>
+      <div class="data-card-row"><span class="k">카테고리</span><span class="v">{{ it.categories | join(' · ') }}</span></div>
       <div class="data-card-row"><span class="k">접수→확인</span><span class="v">{{ it.d_receive_to_confirm if it.d_receive_to_confirm is not none else '-' }}일</span></div>
       <div class="data-card-row"><span class="k">확인→일정</span><span class="v">{{ it.d_confirm_to_schedule if it.d_confirm_to_schedule is not none else '-' }}일</span></div>
       <div class="data-card-row"><span class="k">일정→완료</span><span class="v">{{ it.d_schedule_to_complete if it.d_schedule_to_complete is not none else '-' }}일</span></div>
@@ -98,7 +98,7 @@
   </div>
 
   <div class="card" style="margin-bottom:18px;">
-    <div class="section-title">{{ target_month }} 카테고리별 접수 현황 <span style="font-weight:400;color:var(--raum-gray-500);font-size:12.5px">· 총 {{ month_items|length }}건</span></div>
+    <div class="section-title">{{ target_month }} 카테고리별 접수 현황 <span style="font-weight:400;color:var(--raum-gray-500);font-size:12.5px">· 총 {{ month_items|length }}건 (복수선택 시 항목마다 중복 집계)</span></div>
     {% set max_count = (cat_counts.values() | list | max) if cat_counts else 0 %}
     {% for c, cnt in cat_counts.items() %}
     <div class="cat-bar-row">

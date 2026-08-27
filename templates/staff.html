@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}담당자 관리 | THE RAUM{% endblock %}
+{% block header_right %}
+  <div class="btn-row">
+    <a href="{{ url_for('dashboard') }}" class="header-link">대시보드</a>
+    <form method="post" action="{{ url_for('logout') }}" style="display:inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="header-link">로그아웃</button>
+    </form>
+  </div>
+{% endblock %}
+{% block content %}
+<h1 class="page-title">담당자 관리</h1>
+<p class="page-desc">여기서 추가한 담당자만 대시보드의 '담당자 확인/지정' 선택지와 '담당자별 분류' 필터에 나타납니다. (헤드관리자 전용)</p>
+
+{% if error %}
+<div class="error-box">{{ error }}</div>
+{% endif %}
+
+<div class="card" style="margin-bottom:20px;">
+  <form method="post" style="display:flex;gap:8px;align-items:flex-end;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="add">
+    <div class="form-group" style="flex:1;margin:0;">
+      <label>담당자 성함<span class="req">*</span></label>
+      <input type="text" name="name" maxlength="50" required autofocus>
+    </div>
+    <button type="submit" class="btn btn-primary">추가</button>
+  </form>
+</div>
+
+<div class="card" style="padding:0;">
+  {% if not staff %}
+  <div class="empty-state">등록된 담당자가 없습니다. 위에서 먼저 추가해주세요.</div>
+  {% else %}
+  {% for s in staff %}
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;{% if not loop.last %}border-bottom:1px solid var(--raum-line);{% endif %}">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span>{{ s.name }}</span>
+      {% if not s.active %}<span class="badge badge-status">비활성</span>{% endif %}
+    </div>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="staff_id" value="{{ s.id }}">
+      {% if s.active %}
+      <input type="hidden" name="action" value="deactivate">
+      <button type="submit" class="btn btn-outline btn-sm">비활성화</button>
+      {% else %}
+      <input type="hidden" name="action" value="activate">
+      <button type="submit" class="btn btn-outline btn-sm">다시 활성화</button>
+      {% endif %}
+    </form>
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+
+<footer class="foot-note">THE RAUM 고객지원 · AS 접수 시스템</footer>
+{% endblock %}
