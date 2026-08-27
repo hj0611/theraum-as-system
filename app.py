@@ -74,6 +74,17 @@ MANAGER_PASSCODE = os.environ.get("MANAGER_PASSCODE")
 if not MANAGER_PASSCODE or MANAGER_PASSCODE == "theraum2026":
     raise RuntimeError("MANAGER_PASSCODE에 기본값이 아닌 강력한 값을 설정해야 합니다.")
 
+# 헤드관리자 전용 접속코드. 이 코드로 로그인하면 일반 담당자 권한(is_manager)에 더해
+# 담당자 목록 관리(추가/비활성화) 권한(is_head_manager)이 함께 부여된다.
+# 설정하지 않아도 시스템은 정상 동작하며, 이 경우 담당자 관리 화면만 비활성화된다.
+HEAD_MANAGER_PASSCODE = os.environ.get("HEAD_MANAGER_PASSCODE")
+if HEAD_MANAGER_PASSCODE:
+    if HEAD_MANAGER_PASSCODE == "theraum2026" or HEAD_MANAGER_PASSCODE == MANAGER_PASSCODE:
+        raise RuntimeError("HEAD_MANAGER_PASSCODE는 MANAGER_PASSCODE와 다른, 기본값이 아닌 강력한 값을 설정해야 합니다.")
+else:
+    print("[정보] HEAD_MANAGER_PASSCODE가 없어 헤드관리자 전용 기능(담당자 관리)이 비활성화됩니다. "
+          "필요 시 환경변수로 추가하세요.")
+
 # 프로세스 내부의 최소한의 대입 공격 방어. 여러 인스턴스/워커 환경에서는 Redis 등
 # 공유 저장소 기반 rate limiter로 교체해야 한다.
 _rate_lock = threading.Lock()
@@ -248,6 +259,17 @@ SCHEMA_STATEMENTS = [
         created_at TEXT NOT NULL
     )
     """,
+    # 담당자 마스터 목록. 헤드관리자가 추가하며, 접수 건의 담당자 지정(checked_by)은
+    # 이 목록에서 드롭다운으로만 선택하도록 강제한다. active=0은 비활성화(soft delete) —
+    # 이미 지정된 과거 건의 담당자 표시는 유지하면서 앞으로의 드롭다운에서만 제외한다.
+    """
+    CREATE TABLE IF NOT EXISTS staff_members (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+    )
+    """,
 ]
 
 # 기존에 이미 만들어진 DB(운영 중인 Turso 등)에는 CREATE TABLE IF NOT EXISTS가 적용되지
@@ -313,11 +335,61 @@ def is_urgent(row):
     return (kst_now() - created) >= timedelta(days=URGENT_DAYS)
 
 
+def parse_categories(raw):
+    """category 컬럼 값을 리스트로 해석한다.
+    다중선택 도입 이후에는 JSON 배열 문자열로 저장하지만, 그 이전에 저장된 기존 행은
+    단일 카테고리 평문 문자열이므로 그대로 1개짜리 리스트로 취급한다(하위호환)."""
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [c for c in parsed if c]
+    except (TypeError, ValueError):
+        pass
+    return [raw]
+
+
 def row_to_dict(row):
     d = dict(row)
     d["photos"] = json.loads(d.get("photos") or "[]")
+    d["categories"] = parse_categories(d.get("category"))
     d["urgent"] = is_urgent(row)
     return d
+
+
+def format_phone(digits):
+    """숫자만 저장된 연락처를 보기 좋게 하이픈으로 묶어 표시한다.
+    10/11자리가 아닌 값(과거 데이터, 짧은 번호 등)은 원본 그대로 반환한다."""
+    s = str(digits or "")
+    if not s.isdigit():
+        return s
+    if len(s) == 11:
+        return f"{s[0:3]}-{s[3:7]}-{s[7:11]}"
+    if len(s) == 10:
+        if s.startswith("02"):
+            return f"{s[0:2]}-{s[2:6]}-{s[6:10]}"
+        return f"{s[0:3]}-{s[3:6]}-{s[6:10]}"
+    return s
+
+
+app.jinja_env.filters["format_phone"] = format_phone
+
+
+def get_staff(conn):
+    """전체 담당자 목록(비활성 포함, 관리 화면용)."""
+    rows = conn.execute(
+        "SELECT * FROM staff_members ORDER BY active DESC, name ASC"
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_active_staff_names(conn):
+    """활성 담당자 이름 목록(드롭다운 선택지용)."""
+    rows = conn.execute(
+        "SELECT name FROM staff_members WHERE active = 1 ORDER BY name ASC"
+    ).fetchall()
+    return [r["name"] for r in rows]
 
 
 def normalize_image(file_storage):
@@ -354,6 +426,17 @@ def manager_required(view):
     return wrapped
 
 
+def head_manager_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("is_manager"):
+            return redirect(url_for("login", next=request.path))
+        if not session.get("is_head_manager"):
+            abort(403)
+        return view(*args, **kwargs)
+    return wrapped
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     error = None
@@ -362,9 +445,13 @@ def login():
             error = "로그인 시도가 너무 많습니다. 15분 후 다시 시도해주세요."
             return render_template("login.html", error=error), 429
         code = request.form.get("passcode", "")
-        if secrets.compare_digest(code, MANAGER_PASSCODE):
+        # 두 코드를 항상 모두 비교해 어느 쪽이 맞았는지가 응답 시간으로 드러나지 않게 한다.
+        is_head = bool(HEAD_MANAGER_PASSCODE) and secrets.compare_digest(code, HEAD_MANAGER_PASSCODE)
+        is_mgr = secrets.compare_digest(code, MANAGER_PASSCODE)
+        if is_head or is_mgr:
             session.clear()
             session["is_manager"] = True
+            session["is_head_manager"] = is_head
             nxt = request.args.get("next", "")
             if not nxt.startswith("/") or nxt.startswith("//"):
                 nxt = url_for("dashboard")
@@ -391,7 +478,7 @@ def intake():
 @app.route("/submit", methods=["POST"])
 def submit():
     form = request.form
-    required = ["complex_name", "dong", "ho", "customer_name", "phone", "category", "description"]
+    required = ["complex_name", "dong", "ho", "customer_name", "phone", "description"]
     missing = [f for f in required if not form.get(f, "").strip()]
     if missing:
         return jsonify({"ok": False, "error": "필수 항목이 누락되었습니다."}), 400
@@ -403,8 +490,12 @@ def submit():
     if len(phone_digits) < 4:
         return jsonify({"ok": False, "error": "연락처를 정확히 입력해주세요."}), 400
 
-    if form.get("category") not in CATEGORIES:
-        return jsonify({"ok": False, "error": "AS 카테고리를 선택해주세요."}), 400
+    # 항목 복수선택 허용 — 유효한 카테고리만 골라 순서를 유지한 채 중복 제거한다.
+    categories = list(dict.fromkeys(
+        c for c in request.form.getlist("categories") if c in CATEGORIES
+    ))
+    if not categories:
+        return jsonify({"ok": False, "error": "AS 카테고리를 1개 이상 선택해주세요."}), 400
 
     conn = get_db()
     req_id = next_request_id(conn)
@@ -451,7 +542,7 @@ def submit():
             form.get("ho", "").strip(),
             form.get("customer_name", "").strip(),
             phone_digits,
-            form.get("category"),
+            json.dumps(categories, ensure_ascii=False),
             form.get("description", "").strip(),
             json.dumps(saved_photos, ensure_ascii=False),
             "접수완료",
@@ -523,11 +614,20 @@ def dashboard():
     year = int(request.args.get("year", today.year))
     month = int(request.args.get("month", today.month))
     selected_date = request.args.get("date")  # YYYY-MM-DD
+    manager_filter = request.args.get("manager", "").strip()  # "" 전체 / "__unassigned__" 미지정 / 담당자명
 
     conn = get_db()
     rows = conn.execute("SELECT * FROM requests ORDER BY id DESC").fetchall()
+    staff_names = get_active_staff_names(conn)
     conn.close()
     items = [row_to_dict(r) for r in rows]
+
+    # 담당자별 분류 — 선택된 담당자(또는 '미지정') 기준으로 전체 목록을 좁힌다.
+    # 캘린더 집계·미확인/긴급 건수도 이 필터가 적용된 상태로 함께 좁혀진다.
+    if manager_filter == "__unassigned__":
+        items = [it for it in items if not it["checked_by"]]
+    elif manager_filter:
+        items = [it for it in items if it["checked_by"] == manager_filter]
 
     # 캘린더에 표시할 날짜별 집계
     by_date = {}
@@ -574,6 +674,8 @@ def dashboard():
         categories=CATEGORIES,
         total_unchecked=total_unchecked,
         total_urgent=total_urgent,
+        staff_names=staff_names,
+        manager_filter=manager_filter,
     )
 
 
@@ -591,10 +693,10 @@ def manager_update(req_id):
 
     if action == "check":
         checked_by = request.form.get("checked_by", "").strip()
-        if not checked_by:
+        if not checked_by or checked_by not in get_active_staff_names(conn):
             conn.close()
             if request.headers.get("X-Requested-With") == "fetch":
-                return jsonify({"ok": False, "error": "담당자 성함을 입력해주세요."}), 400
+                return jsonify({"ok": False, "error": "등록된 담당자를 선택해주세요."}), 400
             return redirect(request.referrer or url_for("dashboard"))
         conn.execute(
             "UPDATE requests SET manager_checked = 1, checked_by = ? WHERE id = ?",
@@ -605,6 +707,19 @@ def manager_update(req_id):
                 "UPDATE requests SET status = ?, confirmed_at = ? WHERE id = ?",
                 ("담당자확인", ts, req_id),
             )
+    elif action == "assign":
+        # 접수완료 단계를 거치지 않고(예: 바로 일정편성) 담당자가 비어있는 채로 남은 건에
+        # 담당자만 별도로 지정한다. 상태·확인시각 등 다른 필드는 건드리지 않는다.
+        checked_by = request.form.get("checked_by", "").strip()
+        if not checked_by or checked_by not in get_active_staff_names(conn):
+            conn.close()
+            if request.headers.get("X-Requested-With") == "fetch":
+                return jsonify({"ok": False, "error": "등록된 담당자를 선택해주세요."}), 400
+            return redirect(request.referrer or url_for("dashboard"))
+        conn.execute(
+            "UPDATE requests SET checked_by = ? WHERE id = ?",
+            (checked_by, req_id),
+        )
     elif action == "schedule":
         sched_date = request.form.get("scheduled_date", "")
         conn.execute(
@@ -694,6 +809,51 @@ def manager_delete():
 
 
 # ---------------------------------------------------------------------------
+# 담당자 관리 (헤드관리자 전용) — 담당자 마스터 목록을 추가/비활성화한다.
+# 대시보드의 '담당자확인/지정' 드롭다운과 '담당자별 분류' 필터는 이 목록을 사용한다.
+# ---------------------------------------------------------------------------
+@app.route("/manager/staff", methods=["GET", "POST"])
+@head_manager_required
+def manager_staff():
+    error = None
+    conn = get_db()
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action == "add":
+            name = request.form.get("name", "").strip()
+            if not name or len(name) > 50:
+                error = "담당자 성함을 정확히 입력해주세요. (최대 50자)"
+            else:
+                dup = conn.execute(
+                    "SELECT id FROM staff_members WHERE LOWER(name) = LOWER(?)", (name,)
+                ).fetchone()
+                if dup:
+                    error = "이미 등록된 담당자입니다."
+                else:
+                    try:
+                        conn.execute(
+                            "INSERT INTO staff_members (name, active, created_at) VALUES (?, 1, ?)",
+                            (name, now_iso()),
+                        )
+                        conn.commit()
+                    except Exception:
+                        error = "이미 등록된 담당자입니다."
+        elif action in ("activate", "deactivate"):
+            staff_id = request.form.get("staff_id", "")
+            if staff_id.isdigit():
+                conn.execute(
+                    "UPDATE staff_members SET active = ? WHERE id = ?",
+                    (1 if action == "activate" else 0, int(staff_id)),
+                )
+                conn.commit()
+
+    staff = get_staff(conn)
+    conn.close()
+    return render_template("staff.html", staff=staff, error=error)
+
+
+# ---------------------------------------------------------------------------
 # 5) DB 자동요약 / 월간 자동보고
 # ---------------------------------------------------------------------------
 @app.route("/summary")
@@ -723,16 +883,19 @@ def summary():
 
     month_items = [it for it in items if it["created_at"][:7] == target_month]
 
-    # 카테고리별 집계
+    # 카테고리별 집계 — 한 건이 카테고리를 여러 개 선택했으면 선택된 카테고리 각각에 집계한다.
     cat_counts = {c: 0 for c in CATEGORIES}
     for it in month_items:
-        cat_counts[it["category"]] = cat_counts.get(it["category"], 0) + 1
+        for c in it["categories"]:
+            cat_counts[c] = cat_counts.get(c, 0) + 1
 
     # 반복이슈: 동일 카테고리가 해당 월에 3회 이상 접수되면 시공 품질 이슈로 감지
-    # (세대가 서로 달라도 같은 하자 유형이 반복되면 잡히도록 카테고리 단위로 집계한다)
+    # (세대가 서로 달라도 같은 하자 유형이 반복되면 잡히도록 카테고리 단위로 집계한다.
+    # 복수선택 건은 선택된 카테고리마다 반복 집계에 포함된다.)
     repeat_map = {}
     for it in month_items:
-        repeat_map.setdefault(it["category"], []).append(it)
+        for c in it["categories"]:
+            repeat_map.setdefault(c, []).append(it)
     # 주의: dict 키를 'items'로 두면 Jinja2에서 dict.items() 내장 메서드와
     # 충돌하여 TypeError가 발생하므로 'reqs'로 명명한다.
     repeat_issues = [

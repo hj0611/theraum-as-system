@@ -8,6 +8,11 @@ services:
     envVars:
       - key: MANAGER_PASSCODE
         sync: false
+      # 선택: 헤드관리자 전용 접속코드. 설정하면 이 코드로 로그인한 사람만
+      # 담당자 목록 관리(/manager/staff)를 할 수 있습니다. 값을 비워두면
+      # 담당자 관리 기능만 비활성화되고 나머지 기능은 정상 동작합니다.
+      - key: HEAD_MANAGER_PASSCODE
+        sync: false
       - key: SECRET_KEY
         generateValue: true
       - key: PYTHON_VERSION

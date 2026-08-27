@@ -3,9 +3,9 @@
     <div class="req-top-left">
       <input type="checkbox" class="req-checkbox" value="{{ it.id }}" aria-label="#{{ it.id }} 선택">
       <div>
-        <div class="req-id">#{{ it.id }} · {{ it.category }}</div>
+        <div class="req-id">#{{ it.id }} · {{ it.categories | join(' · ') }}</div>
         <div class="req-address">{{ it.complex_name }} {{ it.dong }} {{ it.ho }}</div>
-        <div class="req-submeta">{{ it.customer_name }} · {{ it.created_at.replace("T"," ") }}{% if it.checked_by %} · 확인자: {{ it.checked_by }}{% endif %}</div>
+        <div class="req-submeta">{{ it.customer_name }} · {{ it.phone | format_phone }} · {{ it.created_at.replace("T"," ") }}{% if it.checked_by %} · 담당자: {{ it.checked_by }}{% endif %}</div>
       </div>
     </div>
     <div class="badge-row">
@@ -25,11 +25,37 @@
 
   <div class="action-form">
     {% if it.status == '접수완료' %}
+      {% if staff_names %}
+      <form method="post" action="{{ url_for('manager_update', req_id=it.id) }}" class="check-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="check">
+        <select name="checked_by" class="input-checked-by" required>
+          <option value="" disabled selected>담당자 선택</option>
+          {% for name in staff_names %}
+          <option value="{{ name }}">{{ name }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-outline btn-sm" type="submit">담당자 확인</button>
+      </form>
+      {% else %}
+      <div style="font-size:12.5px;color:var(--raum-gray-500)">
+        등록된 담당자가 없습니다.
+        {% if session.is_head_manager %}<a href="{{ url_for('manager_staff') }}">담당자 등록하기</a>{% else %}헤드관리자에게 담당자 등록을 요청해주세요.{% endif %}
+      </div>
+      {% endif %}
+    {% endif %}
+
+    {% if it.status != '접수완료' and not it.checked_by and staff_names %}
     <form method="post" action="{{ url_for('manager_update', req_id=it.id) }}" class="check-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="action" value="check">
-      <input type="text" name="checked_by" class="input-checked-by" placeholder="담당자 성함" required>
-      <button class="btn btn-outline btn-sm" type="submit">담당자 확인</button>
+      <input type="hidden" name="action" value="assign">
+      <select name="checked_by" class="input-checked-by" required>
+        <option value="" disabled selected>담당자 선택</option>
+        {% for name in staff_names %}
+        <option value="{{ name }}">{{ name }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-outline btn-sm" type="submit">담당자 지정</button>
     </form>
     {% endif %}
 

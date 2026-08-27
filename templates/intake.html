@@ -41,11 +41,11 @@
     </div>
 
     <div class="form-group">
-      <label>AS 카테고리<span class="req">*</span></label>
+      <label>AS 카테고리 <span style="font-weight:400;color:var(--raum-gray-500)">(중복 선택 가능)</span><span class="req">*</span></label>
       <div class="category-grid">
         {% for c in categories %}
         <label class="category-chip">
-          <input type="radio" name="category" value="{{ c }}" required>
+          <input type="checkbox" name="categories" value="{{ c }}">
           {{ c }}
         </label>
         {% endfor %}
@@ -103,7 +103,11 @@
     <div class="check">✓</div>
     <h2>접수가 완료되었습니다</h2>
     <div class="modal-id" id="modal-req-id">-</div>
-    <div class="modal-note"><strong>접수번호를 분실하지 않도록 반드시 기록해 주세요.</strong><br>잠시 후 진행상태 확인 화면으로 이동합니다.</div>
+    <div class="modal-note"><strong>접수번호를 분실하지 않도록 반드시 기록해 주세요.</strong></div>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:14px;">
+      <a href="{{ url_for('status_check') }}" class="btn btn-outline btn-sm">진행상태 확인하러 가기</a>
+      <button type="button" class="btn btn-primary btn-sm" id="modal-close-btn">확인</button>
+    </div>
   </div>
 </div>
 
@@ -191,10 +195,31 @@
   var form = document.getElementById("intake-form");
   var errorBox = document.getElementById("submit-error");
   var submitBtn = document.getElementById("submit-btn");
+  var completeModal = document.getElementById("complete-modal");
+
+  function resetIntakeForm() {
+    form.reset();
+    files = [];
+    previewList.innerHTML = "";
+    document.querySelectorAll(".category-chip").forEach(function (c) { c.classList.remove("active"); });
+    submitBtn.disabled = false;
+    submitBtn.textContent = "접수하기";
+  }
+
+  document.getElementById("modal-close-btn").addEventListener("click", function () {
+    completeModal.classList.remove("open");
+    resetIntakeForm();
+  });
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     errorBox.style.display = "none";
+
+    if (!form.querySelector('input[name="categories"]:checked')) {
+      errorBox.textContent = "AS 카테고리를 1개 이상 선택해주세요.";
+      errorBox.style.display = "block";
+      return;
+    }
 
     var fd = new FormData(form);
     fd.delete("photos");
@@ -211,10 +236,7 @@
         }
         var reqId = res.data.request_id;
         document.getElementById("modal-req-id").textContent = reqId;
-        document.getElementById("complete-modal").classList.add("open");
-        setTimeout(function () {
-          window.location.href = "{{ url_for('status_check') }}?id=" + reqId;
-        }, 2200);
+        completeModal.classList.add("open");
       })
       .catch(function (err) {
         errorBox.textContent = err.message;

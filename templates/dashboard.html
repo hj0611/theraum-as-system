@@ -3,6 +3,7 @@
 {% block page_class %}wide{% endblock %}
 {% block header_right %}
   <div class="btn-row">
+    {% if session.is_head_manager %}<a href="{{ url_for('manager_staff') }}" class="header-link">담당자 관리</a>{% endif %}
     <a href="{{ url_for('summary') }}" class="header-link">DB요약/월간보고</a>
     <form method="post" action="{{ url_for('logout') }}" style="display:inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -20,18 +21,34 @@
     <div class="dash-stat" style="color:var(--raum-orange)">미확인 <b>{{ total_unchecked }}</b>건</div>
     <div class="dash-stat" style="color:var(--raum-red)">긴급 <b>{{ total_urgent }}</b>건</div>
   </div>
+  <form method="get" style="display:flex;align-items:center;gap:6px;">
+    <input type="hidden" name="view" value="{{ view }}">
+    {% if view == 'calendar' %}
+    <input type="hidden" name="year" value="{{ year }}">
+    <input type="hidden" name="month" value="{{ month }}">
+    {% if selected_date %}<input type="hidden" name="date" value="{{ selected_date }}">{% endif %}
+    {% endif %}
+    <label style="margin:0;font-size:12.5px;color:var(--raum-gray-500)">담당자별 분류</label>
+    <select name="manager" onchange="this.form.submit()">
+      <option value="" {% if not manager_filter %}selected{% endif %}>전체</option>
+      <option value="__unassigned__" {% if manager_filter == '__unassigned__' %}selected{% endif %}>담당자 미지정</option>
+      {% for name in staff_names %}
+      <option value="{{ name }}" {% if manager_filter == name %}selected{% endif %}>{{ name }}</option>
+      {% endfor %}
+    </select>
+  </form>
   <div class="view-toggle">
-    <a href="{{ url_for('dashboard', view='calendar') }}" class="{{ 'active' if view == 'calendar' }}">캘린더</a>
-    <a href="{{ url_for('dashboard', view='list') }}" class="{{ 'active' if view == 'list' }}">목록</a>
+    <a href="{{ url_for('dashboard', view='calendar', manager=manager_filter) }}" class="{{ 'active' if view == 'calendar' }}">캘린더</a>
+    <a href="{{ url_for('dashboard', view='list', manager=manager_filter) }}" class="{{ 'active' if view == 'list' }}">목록</a>
   </div>
 </div>
 
 {% if view == 'calendar' %}
 <div class="card">
   <div class="month-nav">
-    <a href="{{ url_for('dashboard', view='calendar', year=prev_year, month=prev_month) }}">‹</a>
+    <a href="{{ url_for('dashboard', view='calendar', year=prev_year, month=prev_month, manager=manager_filter) }}">‹</a>
     {{ year }}년 {{ month }}월
-    <a href="{{ url_for('dashboard', view='calendar', year=next_year, month=next_month) }}">›</a>
+    <a href="{{ url_for('dashboard', view='calendar', year=next_year, month=next_month, manager=manager_filter) }}">›</a>
   </div>
 
   <div class="calendar-grid">
@@ -41,7 +58,7 @@
     {% for d in month_days %}
     {% set dstr = d.strftime('%Y-%m-%d') %}
     {% set info = by_date.get(dstr) %}
-    <a href="{{ url_for('dashboard', view='calendar', year=year, month=month, date=dstr) }}"
+    <a href="{{ url_for('dashboard', view='calendar', year=year, month=month, date=dstr, manager=manager_filter) }}"
        class="cal-cell {% if d.month != month %}other-month{% endif %} {% if dstr == today_str %}today{% endif %} {% if dstr == selected_date %}selected{% endif %}">
       <div class="d-num">{{ d.day }}</div>
       {% if info %}

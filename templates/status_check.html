@@ -54,7 +54,7 @@
   <div class="info-list">
     <div class="info-row"><div class="k">접수일시</div><div class="v">{{ result.created_at.replace("T", " ") }}</div></div>
     <div class="info-row"><div class="k">위치</div><div class="v">{{ result.complex_name }} {{ result.dong }} {{ result.ho }}</div></div>
-    <div class="info-row"><div class="k">카테고리</div><div class="v">{{ result.category }}</div></div>
+    <div class="info-row"><div class="k">카테고리</div><div class="v">{{ result.categories | join(' · ') }}</div></div>
     <div class="info-row"><div class="k">상세내용</div><div class="v">{{ result.description }}</div></div>
     {% if result.scheduled_date %}
     <div class="info-row"><div class="k">방문예정</div><div class="v">{{ result.scheduled_date }}</div></div>
