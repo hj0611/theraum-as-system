@@ -2,7 +2,11 @@ services:
   - type: web
     name: theraum-as-system
     env: python
-    plan: free
+    # Starter 이상으로 유지할 것. free 로 두면 15분 미사용 시 spin-down 되어
+    # 링크 접속 시 50초 이상 콜드스타트("로딩창")가 발생한다.
+    # 이 서비스는 Blueprint 관리 대상이라, 여기 값이 대시보드 설정보다 우선한다
+    # (2026-08-27 이 줄이 free 여서 Starter -> Free 로 자동 강등된 이력 있음).
+    plan: starter
     buildCommand: "pip install -r requirements.txt"
     startCommand: "gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60"
     envVars:
@@ -17,12 +21,12 @@ services:
         generateValue: true
       - key: PYTHON_VERSION
         value: 3.11.9
-      # 무료(Free) 플랜은 로컬 디스크가 슬립/재배포마다 초기화되므로,
-      # 아래 두 값을 설정하면 앱이 자동으로 Turso(무료 영구 DB)를 사용합니다.
+      # 이 서비스는 Persistent Disk를 붙이지 않으므로 로컬 디스크가 재배포마다
+      # 초기화됩니다. 아래 두 값을 설정하면 앱이 자동으로 Turso(영구 DB)를 사용합니다.
       # 값을 비워두면 로컬 SQLite로 동작하되 데이터가 유실될 수 있습니다.
       - key: TURSO_DATABASE_URL
         sync: false
       - key: TURSO_AUTH_TOKEN
         sync: false
-# 참고: 무료(Free) 플랜은 Persistent Disk를 지원하지 않으므로 disk 설정은 사용하지 않습니다.
+# 참고: Persistent Disk를 사용하지 않으므로 disk 설정은 없습니다.
 # (데이터 보존은 TURSO_DATABASE_URL/TURSO_AUTH_TOKEN 환경변수로 처리)
