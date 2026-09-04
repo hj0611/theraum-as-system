@@ -24,6 +24,11 @@ _API = "https://api.telegram.org/bot{token}/sendMessage"
 _TIMEOUT = 5  # 초
 
 
+def _log(msg):
+    # Render 등에서 stdout 버퍼링으로 진단 로그가 늦게 뜨는 것을 막기 위해 즉시 flush 한다.
+    print(f"[알림] {msg}", flush=True)
+
+
 def _chat_ids():
     raw = os.environ.get("TELEGRAM_CHAT_ID", "")
     return [c.strip() for c in raw.split(",") if c.strip()]
@@ -42,15 +47,25 @@ def _send_one(token, chat_id, text):
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
-        resp.read()
+        body = resp.read().decode("utf-8", "replace")
+    _log(f"전송 성공 (chat_id={chat_id}): {body[:200]}")
 
 
 def _worker(token, chat_ids, text):
     for chat_id in chat_ids:
         try:
             _send_one(token, chat_id, text)
+        except urllib.error.HTTPError as e:
+            # 텔레그램 API 오류 본문에 원인이 담겨 있다(예: "chat not found",
+            # "Unauthorized", "chat_id is empty"). 반드시 함께 남긴다.
+            detail = ""
+            try:
+                detail = e.read().decode("utf-8", "replace")
+            except Exception:
+                pass
+            _log(f"전송 실패 (chat_id={chat_id}): HTTP {e.code} {detail[:300]}")
         except Exception as e:  # 알림 실패가 접수를 막지 않도록 로그만 남긴다
-            print(f"[알림] 텔레그램 전송 실패 (chat_id={chat_id}): {e}")
+            _log(f"전송 실패 (chat_id={chat_id}): {type(e).__name__}: {e}")
 
 
 def send_telegram_async(text):
@@ -58,7 +73,8 @@ def send_telegram_async(text):
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_ids = _chat_ids()
     if not token or not chat_ids:
-        print("[알림] TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID 미설정 — 텔레그램 알림을 건너뜁니다.")
+        _log("TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID 미설정 — 텔레그램 알림을 건너뜁니다.")
         return
+    _log(f"전송 시작 — 대상 {len(chat_ids)}건")
     t = threading.Thread(target=_worker, args=(token, chat_ids, text), daemon=True)
     t.start()
