@@ -29,6 +29,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from PIL import Image, UnidentifiedImageError
 
 import db_turso
+import notify
 
 # ---------------------------------------------------------------------------
 # 기본 설정
@@ -614,6 +615,24 @@ def submit():
     )
     conn.commit()
     conn.close()
+
+    # 신규 접수 알림 — 담당자에게 텔레그램으로 즉시 통지한다.
+    # 전송은 백그라운드에서 이뤄지며, 실패해도 접수 응답에는 영향이 없다.
+    desc = form.get("description", "").strip()
+    if len(desc) > 300:
+        desc = desc[:300] + "…"
+    dashboard_url = request.url_root + "dashboard"
+    notify.send_telegram_async(
+        "🔔 신규 AS 접수\n"
+        f"접수번호: {req_id}\n"
+        f"단지: {form.get('complex_name', '').strip()} {form.get('dong', '').strip()}동 {form.get('ho', '').strip()}호\n"
+        f"고객: {form.get('customer_name', '').strip()} ({phone_digits})\n"
+        f"카테고리: {', '.join(categories)}\n"
+        f"내용: {desc}\n"
+        f"접수시각: {created}\n"
+        f"대시보드: {dashboard_url}"
+    )
+
     return jsonify({"ok": True, "request_id": req_id})
 
 
