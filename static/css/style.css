@@ -163,6 +163,11 @@ textarea { resize: vertical; min-height: 96px; line-height: 1.5; }
 .address-search-row { display: flex; gap: 8px; }
 .address-search-row input { flex: 1; min-width: 0; }
 .address-search-row .btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* 담당자 관리 '추가' 폼 — 이름칸이 남는 폭을 차지하고 버튼은 내용 너비만. */
+.staff-add-form { display: flex; gap: 8px; align-items: flex-end; }
+.staff-add-form .form-group { flex: 1; min-width: 0; margin: 0; }
+.staff-add-form .btn { flex: 0 0 auto; width: auto; white-space: nowrap; }
 .input-readonly { background: var(--raum-gray-100); cursor: pointer; }
 
 .file-drop {

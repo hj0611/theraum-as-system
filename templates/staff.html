@@ -18,10 +18,10 @@
 {% endif %}
 
 <div class="card" style="margin-bottom:20px;">
-  <form method="post" style="display:flex;gap:8px;align-items:flex-end;">
+  <form method="post" class="staff-add-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="add">
-    <div class="form-group" style="flex:1;margin:0;">
+    <div class="form-group">
       <label>담당자 성함<span class="req">*</span></label>
       <input type="text" name="name" maxlength="50" required autofocus>
     </div>
