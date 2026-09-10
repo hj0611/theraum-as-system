@@ -16,6 +16,7 @@ import sqlite3
 import calendar
 import secrets
 import io
+import re
 import time
 from datetime import datetime, timedelta
 from functools import wraps
@@ -465,6 +466,16 @@ def get_active_staff_names(conn):
     return [r["name"] for r in rows]
 
 
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def clean_assignee_name(raw):
+    """담당자 명단이 비어 있을 때 자유입력으로 받는 담당자 이름을 정리한다.
+    제어문자를 제거하고 공백을 다듬은 뒤 1~20자면 그 값을, 아니면 None을 돌려준다."""
+    name = _CONTROL_CHARS_RE.sub("", raw or "").strip()
+    return name if 1 <= len(name) <= 20 else None
+
+
 def normalize_image(file_storage):
     """실제 이미지인지 확인하고 메타데이터 없이 JPEG로 재인코딩한다."""
     raw = file_storage.read()
@@ -782,35 +793,40 @@ def manager_update(req_id):
     action = request.form.get("action")
     ts = now_iso()
 
-    if action == "check":
-        checked_by = request.form.get("checked_by", "").strip()
-        if not checked_by or checked_by not in get_active_staff_names(conn):
+    if action in ("check", "assign"):
+        # 담당자 마스터 명단이 있으면 그 안에서만 고르게 한다(오타·유령 담당자 방지).
+        # 명단이 아직 비어 있으면(HEAD_MANAGER_PASSCODE 미설정 등) 단계가 막히지
+        # 않도록 이름을 자유입력으로 받는다 — 1~20자, 제어문자는 제거.
+        active_staff = get_active_staff_names(conn)
+        raw = request.form.get("checked_by", "")
+        if active_staff:
+            checked_by = raw.strip()
+            valid = checked_by in active_staff
+        else:
+            checked_by = clean_assignee_name(raw)
+            valid = bool(checked_by)
+        if not valid:
             conn.close()
+            msg = "등록된 담당자를 선택해주세요." if active_staff else "담당자 이름을 입력해주세요."
             if request.headers.get("X-Requested-With") == "fetch":
-                return jsonify({"ok": False, "error": "등록된 담당자를 선택해주세요."}), 400
+                return jsonify({"ok": False, "error": msg}), 400
             return redirect(request.referrer or url_for("dashboard"))
-        conn.execute(
-            "UPDATE requests SET manager_checked = 1, checked_by = ? WHERE id = ?",
-            (checked_by, req_id),
-        )
-        if row["status"] == "접수완료":
+
+        if action == "check":
             conn.execute(
-                "UPDATE requests SET status = ?, confirmed_at = ? WHERE id = ?",
-                ("담당자확인", ts, req_id),
+                "UPDATE requests SET manager_checked = 1, checked_by = ? WHERE id = ?",
+                (checked_by, req_id),
             )
-    elif action == "assign":
-        # 접수완료 단계를 거치지 않고(예: 바로 일정편성) 담당자가 비어있는 채로 남은 건에
-        # 담당자만 별도로 지정한다. 상태·확인시각 등 다른 필드는 건드리지 않는다.
-        checked_by = request.form.get("checked_by", "").strip()
-        if not checked_by or checked_by not in get_active_staff_names(conn):
-            conn.close()
-            if request.headers.get("X-Requested-With") == "fetch":
-                return jsonify({"ok": False, "error": "등록된 담당자를 선택해주세요."}), 400
-            return redirect(request.referrer or url_for("dashboard"))
-        conn.execute(
-            "UPDATE requests SET checked_by = ? WHERE id = ?",
-            (checked_by, req_id),
-        )
+            if row["status"] == "접수완료":
+                conn.execute(
+                    "UPDATE requests SET status = ?, confirmed_at = ? WHERE id = ?",
+                    ("담당자확인", ts, req_id),
+                )
+        else:  # assign — 접수완료 단계를 건너뛰어 담당자가 비어있는 건에 담당자만 채운다.
+            conn.execute(
+                "UPDATE requests SET checked_by = ? WHERE id = ?",
+                (checked_by, req_id),
+            )
     elif action == "schedule":
         sched_date = request.form.get("scheduled_date", "")
         conn.execute(

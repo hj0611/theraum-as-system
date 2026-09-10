@@ -379,6 +379,8 @@ textarea { resize: vertical; min-height: 96px; line-height: 1.5; }
   width: 110px; height: 38px; padding: 0 10px; font-size: 13px;
   border: 1px solid var(--raum-gray-300); border-radius: 8px; background: var(--raum-white); color: var(--raum-ink);
 }
+/* 담당자 명단이 없을 때 쓰는 자유입력칸 — placeholder가 들어가도록 조금 더 넓게 */
+.input-checked-by--text { width: 132px; }
 .action-form input[type="date"] { height: 38px; padding: 0 10px; font-size: 13px; }
 .btn-revert { background: var(--raum-white); border-color: var(--raum-gray-300); color: var(--raum-gray-500); }
 .btn-revert:hover { background: var(--raum-gray-100); color: var(--raum-red); border-color: var(--raum-red); }
