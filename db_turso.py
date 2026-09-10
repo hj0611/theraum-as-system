@@ -46,7 +46,13 @@ def _decode_cell(cell):
         return float(cell["value"])
     if t == "blob":
         raw = cell.get("base64", cell.get("value", ""))
-        return base64.b64decode(raw) if raw else b""
+        if not raw:
+            return b""
+        # Hrana serializes blobs with base64 STANDARD_NO_PAD (standard alphabet,
+        # '=' padding stripped — see libsql-hrana proto.rs). Python's b64decode
+        # requires padding, so restore it before decoding.
+        raw += "=" * (-len(raw) % 4)
+        return base64.b64decode(raw)
     return cell.get("value")
 
 
