@@ -28,6 +28,15 @@ from flask import (
 from werkzeug.middleware.proxy_fix import ProxyFix
 from PIL import Image, UnidentifiedImageError
 
+# 아이폰 기본 촬영 포맷(HEIC/HEIF)을 Pillow가 열 수 있도록 디코더를 등록한다.
+# 등록 후에는 normalize_image()가 다른 포맷과 동일하게 JPEG로 재인코딩한다.
+try:
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+    _HEIF_OK = True
+except Exception:  # 라이브러리 미설치/로드 실패 시 HEIC만 비활성화, 나머지는 정상 동작
+    _HEIF_OK = False
+
 import db_turso
 import notify
 
@@ -42,7 +51,7 @@ DB_PATH = os.path.join(DATA_DIR, "as_system.db")
 os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-ALLOWED_EXT = {"jpg", "jpeg", "png", "webp", "gif"}
+ALLOWED_EXT = {"jpg", "jpeg", "png", "webp", "gif", "heic", "heif"}
 MAX_PHOTOS = 10
 
 CATEGORIES = ["마감재", "가구·붙박이장", "전기·조명", "설비", "누수·방수", "에어컨", "기타"]

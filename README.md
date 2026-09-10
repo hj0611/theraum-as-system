@@ -13,6 +13,8 @@
 
 - 월간보고의 "반복이슈" 데이터를 Jinja2 템플릿에서 `r.items`로 접근하면 dict의 내장 메서드 `items()`와 이름이 충돌하여 `TypeError: 'builtin_function_or_method' object is not iterable` 로 500 오류가 발생하는 문제 → 키 이름을 `reqs`로 변경하여 해결 (`app.py`, `templates/summary.html`)
 - (배포 검토 중 발견) Render 등 무료 클라우드 플랜은 로컬 디스크가 슬립/재배포마다 초기화되어, 기존 SQLite 파일 저장 방식 그대로는 실제 운영 데이터가 유실되는 구조적 문제가 있었음 → `db_turso.py`를 추가해 무료 영구 DB(Turso)를 선택적으로 사용하도록 전환(자세한 내용은 아래 "클라우드 실배포" 참고)
+- (운영 중 발견) Turso에 저장된 첨부사진이 대시보드에서 상당수 깨져 보이던 문제 → Turso(libSQL Hrana)는 BLOB을 **패딩 없는 base64**(`STANDARD_NO_PAD`)로 응답하는데 `db_turso._decode_cell()`이 패딩을 요구하는 `base64.b64decode()`를 그대로 호출해, 바이트 길이가 3의 배수가 아닌 사진(약 2/3)이 읽기 시 500 오류가 났음. 디코딩 전에 패딩을 복원하도록 수정. 사진 원본 데이터 자체는 정상 저장돼 있어 수정만으로 기존 사진도 모두 복구됨
+- (운영 중 발견) 아이폰 기본 포맷인 HEIC/HEIF 사진이 `ALLOWED_EXT`에 없어 접수 시 오류 없이 조용히 누락되던 문제 → `pillow-heif`로 디코더를 등록하고 허용 확장자에 `heic`/`heif` 추가. 다른 포맷과 동일하게 서버에서 JPEG로 재인코딩됨
 
 ## 화면 구성 (5개)
 
