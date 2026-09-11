@@ -954,6 +954,14 @@ def manager_staff():
                     (1 if action == "activate" else 0, int(staff_id)),
                 )
                 conn.commit()
+        elif action == "delete":
+            # 완전삭제. staff_members.id는 requests.checked_by가 참조하는 FK가 아니라
+            # checked_by는 배정 당시 이름을 그대로 복사해둔 텍스트 컬럼이므로, 여기서
+            # 행을 지워도 과거 접수 건에 표시되는 담당자 이름은 영향받지 않는다.
+            staff_id = request.form.get("staff_id", "")
+            if staff_id.isdigit():
+                conn.execute("DELETE FROM staff_members WHERE id = ?", (int(staff_id),))
+                conn.commit()
 
     staff = get_staff(conn)
     conn.close()

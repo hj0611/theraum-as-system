@@ -39,17 +39,25 @@
       <span>{{ s.name }}</span>
       {% if not s.active %}<span class="badge badge-status">비활성</span>{% endif %}
     </div>
-    <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="staff_id" value="{{ s.id }}">
-      {% if s.active %}
-      <input type="hidden" name="action" value="deactivate">
-      <button type="submit" class="btn btn-outline btn-sm">비활성화</button>
-      {% else %}
-      <input type="hidden" name="action" value="activate">
-      <button type="submit" class="btn btn-outline btn-sm">다시 활성화</button>
-      {% endif %}
-    </form>
+    <div style="display:flex;gap:8px;">
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="staff_id" value="{{ s.id }}">
+        {% if s.active %}
+        <input type="hidden" name="action" value="deactivate">
+        <button type="submit" class="btn btn-outline btn-sm">비활성화</button>
+        {% else %}
+        <input type="hidden" name="action" value="activate">
+        <button type="submit" class="btn btn-outline btn-sm">다시 활성화</button>
+        {% endif %}
+      </form>
+      <form method="post" onsubmit="return confirm('{{ s.name }} 담당자를 목록에서 완전히 삭제할까요? 과거 접수 건에 표시된 이름은 그대로 남지만, 이 작업은 되돌릴 수 없습니다.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="staff_id" value="{{ s.id }}">
+        <input type="hidden" name="action" value="delete">
+        <button type="submit" class="btn btn-outline btn-sm btn-danger">삭제</button>
+      </form>
+    </div>
   </div>
   {% endfor %}
   {% endif %}
