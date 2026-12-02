@@ -219,13 +219,13 @@ def protect_state_changing_requests():
 # ---------------------------------------------------------------------------
 # 보안 헤더
 # 페이지가 쓰는 외부 리소스(카카오 우편번호 검색 iframe, jsDelivr 폰트/CSS,
-# 다음 우편번호 스크립트)와 인라인 <script>/style 속성을 계속 쓰기 위해
+# 카카오 우편번호 스크립트(t1.kakaocdn.net))와 인라인 <script>/style 속성을 계속 쓰기 위해
 # script-src/style-src에는 'unsafe-inline'을 허용한다. 그 외에는 기본적으로
 # 자기 출처(self)만 허용하는 화이트리스트 방식.
 # ---------------------------------------------------------------------------
 CSP_POLICY = "; ".join([
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://t1.daumcdn.net",
+    "script-src 'self' 'unsafe-inline' https://t1.kakaocdn.net",
     "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
     "font-src 'self' https://cdn.jsdelivr.net",
     "img-src 'self' data: blob:",
