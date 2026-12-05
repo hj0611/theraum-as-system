@@ -1,6 +1,6 @@
 # 작업 기록 규칙 (모든 Claude 세션 공통)
 
-이 저장소에서 작업하는 Claude는 노션 **Claude 도서관**과 맥락을 공유합니다.
+이 저장소에서 작업하는 Claude는 노션 **AI 도서관**과 맥락을 공유합니다.
 
 - 도서관: https://app.notion.com/p/42d782945c34817c9bade85c2b0d78ed
 - AI 공통 규칙: https://app.notion.com/p/42d782945c3481459a08f031b05dcc0c
