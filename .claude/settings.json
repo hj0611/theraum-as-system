@@ -33,6 +33,24 @@
       "mcp__notion__notion-create-comment",
       "Bash(git push:*)",
       "Bash(git push)"
+    ],
+    "ask": [
+      "mcp__Notion__notion-delete-pages",
+      "mcp__Notion__notion-delete-databases",
+      "mcp__Notion__notion-move-pages",
+      "mcp__Notion__notion-restore-version",
+      "mcp__notion__notion-delete-pages",
+      "mcp__notion__notion-delete-databases",
+      "mcp__notion__notion-move-pages",
+      "mcp__notion__notion-restore-version"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push origin HEAD:main:*)",
+      "Bash(git reset --hard origin:*)"
     ]
   }
 }
