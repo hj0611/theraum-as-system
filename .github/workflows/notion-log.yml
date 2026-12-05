@@ -1,0 +1,14 @@
+name: 노션 작업 일지 자동 기록
+
+on:
+  push:
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 커밋 내역을 노션 작업 일지에 기록
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        run: python3 .github/scripts/notion_log.py

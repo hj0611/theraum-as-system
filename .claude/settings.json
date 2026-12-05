@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Notion__notion-search",
+      "mcp__Notion__notion-fetch",
+      "mcp__Notion__notion-query-data-sources",
+      "mcp__Notion__notion-query-multiple-data-sources",
+      "mcp__Notion__notion-get-comments",
+      "mcp__Notion__notion-get-users",
+      "mcp__Notion__notion-get-teams",
+      "mcp__Notion__notion-get-self",
+      "mcp__Notion__notion-create-pages",
+      "mcp__Notion__notion-update-page",
+      "mcp__Notion__notion-create-database",
+      "mcp__Notion__notion-update-data-source",
+      "mcp__Notion__notion-create-view",
+      "mcp__Notion__notion-update-view",
+      "mcp__Notion__notion-create-comment",
+      "mcp__notion__notion-search",
+      "mcp__notion__notion-fetch",
+      "mcp__notion__notion-query-data-sources",
+      "mcp__notion__notion-query-multiple-data-sources",
+      "mcp__notion__notion-get-comments",
+      "mcp__notion__notion-get-users",
+      "mcp__notion__notion-get-teams",
+      "mcp__notion__notion-get-self",
+      "mcp__notion__notion-create-pages",
+      "mcp__notion__notion-update-page",
+      "mcp__notion__notion-create-database",
+      "mcp__notion__notion-update-data-source",
+      "mcp__notion__notion-create-view",
+      "mcp__notion__notion-update-view",
+      "mcp__notion__notion-create-comment",
+      "Bash(git push:*)",
+      "Bash(git push)"
+    ]
+  }
+}
